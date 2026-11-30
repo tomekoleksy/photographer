@@ -1,0 +1,26 @@
+# Baza danych dla pipeline'u zdjęć.
+# Uruchomienie z korzenia repo (zmienne z .env):
+#   docker compose --project-directory . --env-file .env -f compose/postgres.yml up -d
+name: photo-pipeline-db
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-photo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-photo_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-photos}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  pgdata:

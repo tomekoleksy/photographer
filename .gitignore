@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+*.egg-info/
+build/
+dist/
+
+# Dane zdjęć (kopie testowe i prawdziwe) nigdy nie trafiają do repo
+data/
+photos/

@@ -1,0 +1,48 @@
+[project]
+name = "photo-pipeline"
+version = "0.0.0"
+description = "Modułowy pipeline do indeksowania, deduplikacji i kategoryzacji zdjęć"
+requires-python = ">=3.12"
+dependencies = [
+    "photo-core",
+    "photo-scanner",
+    "photo-embeddings",
+    "photo-classifier",
+    "photo-quarantine",
+]
+
+[tool.uv]
+# Katalog główny jest tylko przestrzenią roboczą (workspace), nie instalowanym pakietem.
+# Zależności od wszystkich członków sprawiają, że zwykły `uv sync` instaluje cały workspace.
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.uv.sources]
+photo-core = { workspace = true }
+photo-scanner = { workspace = true }
+photo-embeddings = { workspace = true }
+photo-classifier = { workspace = true }
+photo-quarantine = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "pytest",
+    "pillow",
+    "testcontainers[postgres]",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "services", "tests"]
+markers = [
+    "docker: testy wymagające Dockera (testcontainers PostgreSQL); uruchom: pytest -m docker",
+]

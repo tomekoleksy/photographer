@@ -1,0 +1,29 @@
+# Kwarantanna zdjęć: raporty i przenoszenie do przeglądu. Usługa tylko na żądanie (profil `manual`).
+# Nie uruchamia się przy `docker compose up`. Przykłady (z korzenia repo):
+#   docker compose -f compose/quarantine.yml --profile manual run --rm quarantine report --format csv
+#   docker compose -f compose/quarantine.yml --profile manual run --rm quarantine move --target /photos/do-przegladu
+#   docker compose -f compose/quarantine.yml --profile manual run --rm quarantine move --target /photos/do-przegladu --apply
+#   docker compose -f compose/quarantine.yml --profile manual run --rm quarantine undo --log /photos/do-przegladu/operations.jsonl --apply
+# Bez --apply komenda move i undo tylko pokazują plan.
+name: photo-pipeline-quarantine
+
+services:
+  quarantine:
+    build:
+      context: ..
+      dockerfile: services/quarantine/Dockerfile
+    image: photo-pipeline/quarantine:local
+    platform: linux/amd64
+    profiles: ["manual"]
+    restart: "no"
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      # Z .env (interpolacja). Adres musi być osiągalny z kontenera (nie „localhost” hosta).
+      PHOTO_DB_URL: ${PHOTO_DB_URL:?ustaw PHOTO_DB_URL w .env}
+    volumes:
+      # Ta sama ścieżka w kontenerze co u skanera, bo ścieżki w bazie są absolutne.
+      # Tryb :rw jest potrzebny do przenoszenia; raporty z tej usługi nic nie zmieniają.
+      - ${PHOTOS_DIR:?ustaw PHOTOS_DIR w .env}:/photos:rw
+    command: ["report"]

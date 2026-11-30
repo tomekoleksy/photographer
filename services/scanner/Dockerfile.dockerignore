@@ -1,0 +1,14 @@
+# Kontekst buildu = korzeń repo. Allowlista: domyślnie wykluczone wszystko
+# (.venv macOS, .git, .env, zdjęcia, docs, pozostałe serwisy, testy), a wpuszczamy
+# tylko to, czego potrzebuje skaner wraz z photo-core i uv.lock.
+*
+
+!pyproject.toml
+!uv.lock
+!packages/*/pyproject.toml
+!packages/core/src
+!services/*/pyproject.toml
+!services/scanner/src
+
+**/__pycache__
+**/*.pyc

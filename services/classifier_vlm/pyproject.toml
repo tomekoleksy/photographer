@@ -1,0 +1,21 @@
+[project]
+name = "photo-classifier"
+version = "0.0.0"
+description = "Klasyfikacja i opis zdjęć przez Vision LLM / API (szkielet, T5)"
+requires-python = ">=3.12"
+dependencies = [
+    "photo-core",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.4",
+    "sqlalchemy>=2.1.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/photo_classifier"]
+
+[tool.uv.sources]
+photo-core = { workspace = true }

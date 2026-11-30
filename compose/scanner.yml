@@ -1,0 +1,65 @@
+# Skaner zdjęć (services/scanner): jednorazowy skan katalogu zdjęć, tylko do odczytu.
+#
+# Build (linux/amd64, pod Synology DS725+) i uruchomienie z korzenia repo:
+#   docker compose --project-directory . --env-file .env -f compose/scanner.yml build
+#   docker compose --project-directory . --env-file .env -f compose/scanner.yml run --rm scanner
+#
+# Wymagane zmienne w .env:
+#   PHOTOS_DIR  bezwzględna ścieżka do katalogu ze zdjęciami (patrz "Mapowanie ścieżek")
+#   POSTGRES_*  te same co w compose/postgres.yml (adres bazy składa się z nich)
+#
+# Mapowanie ścieżek (KRYTYCZNE): skaner zapisuje w bazie ścieżki bezwzględne
+# (str(path.resolve())). Zdjęcia muszą być zamontowane w kontenerze pod DOKŁADNIE tą
+# samą ścieżką co na hoście, czyli target == source == PHOTOS_DIR. Inaczej ten sam
+# plik trafi do bazy jako dwa rekordy (np. /volume1/photos/x.jpg i /photos/x.jpg),
+# a deduplikacja po `path` i idempotencja przestaną działać.
+# Ścieżka musi być bezwzględna, dlatego PHOTOS_DIR jest wymagany (brak domyślnej wartości).
+#
+# Uruchamianie: profil `scan` oznacza, że `docker compose up` nie startuje skanera
+# przypadkiem. Skan to zadanie jednorazowe (`run --rm`, `restart: "no"`), a cykliczność
+# zapewnia zewnętrzny harmonogram (np. Zadania w DSM), który wywołuje powyższe `run`.
+# Prosto i bez działającego w tle demona; brak stanu między przebiegami poza bazą.
+#
+# Sieć: skaner dołącza do sieci kontenera bazy (domyślnie photo-pipeline-db_default),
+# więc baza jest pod nazwą hosta `postgres`. Nie trzeba publikować portu ani używać
+# host.docker.internal (które na DSM nie działa domyślnie). Sieć musi istnieć, czyli
+# najpierw: docker compose -f compose/postgres.yml up -d.
+name: photo-pipeline-scanner
+
+services:
+  scanner:
+    build:
+      context: .
+      dockerfile: services/scanner/Dockerfile
+    image: photo-pipeline-scanner:latest
+    platform: linux/amd64
+    profiles: ["scan"]
+    restart: "no"
+    # Argument = katalog do skanu, ten sam bezwzględny path co w mocie poniżej.
+    command: ["${PHOTOS_DIR:?ustaw PHOTOS_DIR w .env (bezwzględna ścieżka do zdjęć)}"]
+    environment:
+      # Host `postgres` to nazwa serwisu w compose/postgres.yml, widoczna w sieci `db`.
+      # Adres składany z POSTGRES_* z .env, więc hasło nie jest powielone w pliku.
+      PHOTO_DB_URL: postgresql://${POSTGRES_USER:-photo}:${POSTGRES_PASSWORD:-photo_dev}@postgres:5432/${POSTGRES_DB:-photos}
+    volumes:
+      - type: bind
+        source: ${PHOTOS_DIR:?ustaw PHOTOS_DIR w .env (bezwzględna ścieżka do zdjęć)}
+        target: ${PHOTOS_DIR:?ustaw PHOTOS_DIR w .env (bezwzględna ścieżka do zdjęć)}
+        read_only: true
+        bind:
+          # Nie tworzy brakującego katalogu (np. jako root): literówka w PHOTOS_DIR to błąd.
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - db
+
+networks:
+  db:
+    external: true
+    name: ${DB_NETWORK:-photo-pipeline-db_default}

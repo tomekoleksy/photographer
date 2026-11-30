@@ -1,0 +1,124 @@
+---
+references:
+  - "File: /packages/core/src/photo_core/__init__.py"
+  - "File: /packages/core/src/photo_core/config.py"
+  - "File: /packages/core/src/photo_core/db.py"
+  - "File: /packages/core/src/photo_core/enums.py"
+  - "File: /packages/core/src/photo_core/migrate.py"
+  - "File: /packages/core/src/photo_core/migrations/env.py"
+  - "File: /packages/core/src/photo_core/migrations/versions/001_init.py"
+  - "File:
+    /packages/core/src/photo_core/migrations/versions/002_analysis_confidence_r\
+    eason.py"
+  - "File: /packages/core/src/photo_core/models.py"
+  - "File: /packages/core/src/photo_core/repository.py"
+  - "File: /packages/core/src/photo_core/tables.py"
+  - "File: /packages/core/tests/conftest.py"
+  - "File: /packages/core/tests/test_core_config.py"
+  - "File: /packages/core/tests/test_core_db.py"
+  - "File: /packages/core/tests/test_core_models.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/__init__.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/backend.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/batch.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/cache.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/config.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/prompts.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/repository.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/review.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/schema.py"
+  - "File: /services/classifier_vlm/src/photo_classifier/testing.py"
+  - "File: /services/classifier_vlm/tests/conftest.py"
+  - "File: /services/classifier_vlm/tests/test_classifier_batch.py"
+  - "File: /services/classifier_vlm/tests/test_classifier_db.py"
+  - "File: /services/classifier_vlm/tests/test_classifier_review.py"
+  - "File: /services/classifier_vlm/tests/test_classifier_schema.py"
+  - "File: /services/embeddings/scripts/bench.py"
+  - "File: /services/embeddings/src/photo_embeddings/__init__.py"
+  - "File: /services/embeddings/src/photo_embeddings/bench.py"
+  - "File: /services/embeddings/src/photo_embeddings/cli.py"
+  - "File: /services/embeddings/src/photo_embeddings/config.py"
+  - "File: /services/embeddings/src/photo_embeddings/encoder.py"
+  - "File: /services/embeddings/src/photo_embeddings/fake.py"
+  - "File: /services/embeddings/src/photo_embeddings/images.py"
+  - "File: /services/embeddings/src/photo_embeddings/search.py"
+  - "File: /services/embeddings/src/photo_embeddings/service.py"
+  - "File: /services/embeddings/src/photo_embeddings/similarity.py"
+  - "File: /services/embeddings/tests/conftest.py"
+  - "File: /services/embeddings/tests/test_embeddings_bench.py"
+  - "File: /services/embeddings/tests/test_embeddings_db.py"
+  - "File: /services/embeddings/tests/test_embeddings_encoder.py"
+  - "File: /services/embeddings/tests/test_embeddings_images.py"
+  - "File: /services/embeddings/tests/test_embeddings_models.py"
+  - "File: /services/embeddings/tests/test_embeddings_service.py"
+  - "File: /services/embeddings/tests/test_embeddings_similarity.py"
+  - "File: /services/quarantine/src/photo_quarantine/__init__.py"
+  - "File: /services/quarantine/src/photo_quarantine/analysis.py"
+  - "File: /services/quarantine/src/photo_quarantine/cli.py"
+  - "File: /services/quarantine/src/photo_quarantine/config.py"
+  - "File: /services/quarantine/src/photo_quarantine/fileops.py"
+  - "File: /services/quarantine/src/photo_quarantine/plan.py"
+  - "File: /services/quarantine/src/photo_quarantine/records.py"
+  - "File: /services/quarantine/src/photo_quarantine/report.py"
+  - "File: /services/quarantine/src/photo_quarantine/review.py"
+  - "File: /services/quarantine/tests/conftest.py"
+  - "File: /services/quarantine/tests/test_analysis.py"
+  - "File: /services/quarantine/tests/test_cli.py"
+  - "File: /services/quarantine/tests/test_db.py"
+  - "File: /services/quarantine/tests/test_fileops.py"
+  - "File: /services/quarantine/tests/test_plan.py"
+  - "File: /services/quarantine/tests/test_review.py"
+  - "File: /services/scanner/src/photo_scanner/__init__.py"
+  - "File: /services/scanner/src/photo_scanner/analysis.py"
+  - "File: /services/scanner/src/photo_scanner/cli.py"
+  - "File: /services/scanner/src/photo_scanner/files.py"
+  - "File: /services/scanner/src/photo_scanner/scan.py"
+  - "File: /services/scanner/tests/conftest.py"
+  - "File: /services/scanner/tests/helpers.py"
+  - "File: /services/scanner/tests/test_scan_db.py"
+  - "File: /services/scanner/tests/test_scan_unit.py"
+  - "File: /tests/fixtures/__init__.py"
+  - "File: /tests/fixtures/make_images.py"
+  - "File: /tests/test_fixtures.py"
+generationTime: 2026-11-30T00:09:10.042Z
+---
+flowchart TD
+    A["CLI entry point"] --> B{"Selected service"}
+    B -->|Scanner| C["Find supported image files"]
+    C --> D{"Unchanged metadata?"}
+    D -->|Yes| E["Skip file without hashing"]
+    D -->|No| F["Hash file and analyze image"]
+    F --> G["Upsert photo record as scanned or error"]
+    G --> DB[(PostgreSQL via photo_core)]
+
+    B -->|Embeddings| H["Select photos missing this model's embedding"]
+    H --> I["Load images and encode batches"]
+    I --> J{"Batch encoding failed?"}
+    J -->|Yes| K["Retry images individually; record failures"]
+    J -->|No| L["Upsert vectors in a transaction"]
+    K --> L
+    L --> M["Mark scanned photos embedded"]
+    M --> DB
+
+    B -->|Classifier| N["Select eligible photos"]
+    N --> O{"Photo has id and SHA-256?"}
+    O -->|No| P["Count as skipped"]
+    O -->|Yes| Q["Look up cache by SHA-256 and model-prompt key"]
+    Q --> R{"Cache hit?"}
+    R -->|Yes| S["Mark photo analyzed"]
+    S --> DB
+    R -->|No| T["Read file and verify SHA-256"]
+    T --> U["Call backend and validate result"]
+    U --> V{"Single-photo error?"}
+    V -->|Yes| W["Record failure and continue batch"]
+    V -->|No| X["Apply review rule and build analysis"]
+    X --> Y["Save analysis and status in one transaction"]
+    Y --> DB
+
+    B -->|Quarantine| Z["Load active records and build report"]
+    Z --> AA{"Move or undo command?"}
+    AA -->|Report| AB["Render console, JSON, or CSV"]
+    AA -->|Move| AC["Plan candidates and verify file hashes"]
+    AC --> AD{"Apply requested?"}
+    AD -->|No| AE["Show dry-run plan"]
+    AD -->|Yes| AF["Move files and append operation log"]
+    AA -->|Undo| AG["Plan restore from log; apply only when requested"]
