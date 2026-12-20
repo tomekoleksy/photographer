@@ -10,3 +10,13 @@ dist/
 # Dane zdjęć (kopie testowe i prawdziwe) nigdy nie trafiają do repo
 data/
 photos/
+
+# Pliki wygenerowane w eksperymentach (mogą zawierać prywatne zdjęcia)
+experiments/**/out/
+*.heic
+*.HEIC
+*.HEIC_original
+
+# macOS
+.DS_Store
+._*
