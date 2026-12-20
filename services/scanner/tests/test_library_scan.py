@@ -251,3 +251,18 @@ def test_interrupted_scan_resumes(scan, photos_dir: Path, monkeypatch) -> None:
         scan(on_progress=stop)
     report = scan()
     assert (report.unchanged, report.saved) == (2, 1)
+
+
+@pytest.mark.docker
+def test_file_restored_during_scan_is_not_missing(scan, db, photos_dir: Path, monkeypatch) -> None:
+    """Lista plików powstaje na początku skanu. Plik mógł potem wrócić z kosza."""
+    from photo_scanner import library_scan
+
+    _jpeg(photos_dir / "a.jpg")
+    _jpeg(photos_dir / "b.jpg", seed=8)
+    scan()
+    real = library_scan.list_files
+    monkeypatch.setattr(
+        library_scan, "list_files", lambda *a: [f for f in real(*a) if f[0] != "b.jpg"]
+    )
+    assert scan().missing == 0

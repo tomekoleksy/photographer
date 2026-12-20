@@ -149,7 +149,12 @@ def scan_library(
         with ProcessPoolExecutor(min(8, os.cpu_count() or 1)) as executor:
             run(executor)
 
-    gone = [f.id for path, (_, f) in known.items() if path not in on_disk and f.id is not None]
+    # Ponowne sprawdzenie na dysku: plik mógł w trakcie skanu wrócić z kosza.
+    gone = [
+        f.id
+        for path, (_, f) in known.items()
+        if path not in on_disk and f.id is not None and not os.path.lexists(root / path)
+    ]
     if gone:
         with transaction() as tx:
             report.missing = mark_files_missing(tx, gone)

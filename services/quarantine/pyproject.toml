@@ -11,6 +11,7 @@ dependencies = [
 
 [project.scripts]
 photo-quarantine = "photo_quarantine.cli:main"
+photo-trash = "photo_quarantine.trash_cli:main"
 
 [build-system]
 requires = ["hatchling"]

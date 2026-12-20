@@ -23,7 +23,7 @@ HEIC + MOV, sidecary. Rewizje: `003_assets`, `004_content_hash_and_missing`.
 |---|---|
 | `ensure_library(conn, name)` | `id` biblioteki, tworzy przy pierwszym użyciu |
 | `upsert_asset(conn, library_id, group_key, files)` | zapis zasobu; `AssetBusyError`, gdy nie jest `active` |
-| `get_asset`, `list_active_assets` | odczyt |
+| `get_asset`, `list_active_assets`, `list_assets_in_transit` | odczyt |
 | `mark_files_missing(conn, file_ids)` | pliki zniknęły z dysku poza aplikacją |
 | `list_exact_duplicates(conn, library_id)` | grupy: `complete` (wolno zachować) i `partial` (podzbiór plików) |
 | `begin_trash`, `begin_restore` | zapis zamiaru dla całego zasobu |

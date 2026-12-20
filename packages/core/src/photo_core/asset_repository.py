@@ -148,6 +148,13 @@ def list_active_assets(conn: Connection, library_id: int) -> list[Asset]:
     )
 
 
+def list_assets_in_transit(conn: Connection, library_id: int) -> list[Asset]:
+    """Zasoby przeniesione częściowo albo w trakcie przenoszenia: do naprawy przez moduł kosza."""
+    return _load_assets(
+        conn, assets.c.library_id == library_id, assets.c.state == AssetState.IN_TRANSIT.value
+    )
+
+
 def mark_files_missing(conn: Connection, file_ids: Sequence[int]) -> int:
     """Oznacza pliki, których nie ma już na dysku. Zwraca liczbę oznaczonych.
 

@@ -28,8 +28,8 @@ Godziny to **Twój czas**: przegląd kodu, decyzje, praca na NAS-ie i testy ręc
 | P0 | S2 ✅ | Próbka 300 zdjęć (zamiast 3–5 tys.; do E1 i oceny tempa może być za mała); dostęp terminala do wolumenów sieciowych | 1,5 h | Ty | – |
 | P0 | S3 ✅ | E7: pierwszy skan 300 GB to ok. 2 h, D10 zostaje ([wynik](plan-pracy-v2.md), sekcja 2b) | 0,5 h | Claude pisze, Ty uruchamiasz | S2 |
 | P0 | S4 ⏳ | Gotowe, czeka na przegląd. `core` v3 w minimalnym zakresie: `assets`, `asset_files`, `file_operations`, ścieżki względne, migracja schematu | 2 h | Claude, Ty przeglądasz | S1 |
-| P0 | S5 ⏳ | Gotowe, czeka na przegląd i próbę na 300 zdjęciach. Skaner: łączenie plików w zasoby, RAF przez osadzony podgląd, wykluczenia (`.DS_Store`, `._*`, `@eaDir`, `#recycle`, kosz) | 1,5 h | Claude, Ty przeglądasz | S4 |
-| P0 | S6 | Kosz: przenoszenie całych zasobów, zapis zamiaru przed `rename`, uzgadnianie po awarii, ochrona ostatniego egzemplarza, cofanie | 2 h | Claude, Ty przeglądasz | S4 |
+| P0 | S5 ⏳ | Gotowe, czeka na przegląd. Próba na 287 plikach udana, próbka nie zawiera dokładnych kopii. Skaner: łączenie plików w zasoby, RAF przez osadzony podgląd, wykluczenia (`.DS_Store`, `._*`, `@eaDir`, `#recycle`, kosz) | 1,5 h | Claude, Ty przeglądasz | S4 |
+| P0 | S6 ⏳ | Gotowe, czeka na przegląd (komenda `photo-trash`). Kosz: przenoszenie całych zasobów, zapis zamiaru przed `rename`, uzgadnianie po awarii, ochrona ostatniego egzemplarza, cofanie | 2 h | Claude, Ty przeglądasz | S4 |
 | P0 | S7 | GUI: lista grup `exact`, miniatury, podsumowanie przed przeniesieniem, przeniesienie, historia z cofaniem | 2,5 h | Claude, Ty testujesz | S5, S6 |
 | P0 | S8 | Test całości na kopii z S2, razem z przerwaniem w trakcie przenoszenia | 1,5 h | Ty | S2, S7 |
 | P1 | S9 | Postgres na NAS-ie: `compose/postgres.yml` z `pgvector`, zapora DSM, `pg_dump` także poza NAS | 2 h | Claude plik, Ty wdrożenie | S1 |
