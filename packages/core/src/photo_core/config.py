@@ -6,6 +6,7 @@ Zmienne:
 - `PHOTO_LIBRARY_ROOT` (opcjonalne), korzeń biblioteki NA TEJ MASZYNIE, np. `/Volumes/photo/test`.
   Nie trafia do bazy: baza zna tylko ścieżki względne.
 - `PHOTO_LIBRARY_NAME` (domyślnie `default`), nazwa biblioteki w bazie.
+- `PHOTO_CACHE_DIR` (domyślnie `~/Library/Caches/photo-pipeline`), miniatury; można skasować.
 - `PHOTO_TRASH_DIR` (domyślnie `_kosz`), nazwa katalogu kosza bezpośrednio w korzeniu biblioteki.
 
 Plik `.env` jest czytany z bieżącego katalogu. Pozostałe klucze z `.env`
@@ -39,6 +40,7 @@ class CoreSettings(BaseSettings):
     ollama_host: str | None = Field(default=None, description="Adres Ollamy (OLLAMA_HOST)")
     photo_library_root: Path | None = Field(default=None, description="Korzeń biblioteki")
     photo_library_name: str = Field(default="default", min_length=1)
+    photo_cache_dir: Path = Path.home() / "Library/Caches/photo-pipeline"
     photo_trash_dir: str = Field(default="_kosz", min_length=1)
 
     @field_validator("photo_db_url")

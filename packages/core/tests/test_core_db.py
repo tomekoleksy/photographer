@@ -40,6 +40,7 @@ pytestmark = pytest.mark.docker
 REV_001 = "001_init"
 REV_002 = "002_analysis_confidence_reason"
 REV_003 = "003_assets"
+REV_004 = "004_content_hash_and_missing"
 SHA_A = "a" * 64
 SHA_B = "b" * 64
 MTIME = datetime(2024, 5, 1, 12, 0, tzinfo=UTC)
@@ -71,16 +72,16 @@ def _check_violation(exc: IntegrityError) -> bool:
 
 
 def test_list_migrations_names_revisions() -> None:
-    assert list_migrations() == [REV_001, REV_002, REV_003]
+    assert list_migrations() == [REV_001, REV_002, REV_003, REV_004]
 
 
 def test_migrations_on_empty_database(raw_conn: Connection, engine: Engine) -> None:
     first = apply_migrations(engine)
     second = apply_migrations(engine)
 
-    assert first == [REV_001, REV_002, REV_003]
+    assert first == [REV_001, REV_002, REV_003, REV_004]
     assert second == []
-    assert _revision(raw_conn) == REV_003
+    assert _revision(raw_conn) == REV_004
     for table in ("photos", "photo_embeddings", "photo_analysis"):
         assert _count(raw_conn, table) == 0
 
@@ -106,7 +107,7 @@ def test_upgrade_to_001_then_apply_adds_002_and_keeps_rows(
 
     applied = apply_migrations(engine)
 
-    assert applied == [REV_002, REV_003]
+    assert applied == [REV_002, REV_003, REV_004]
     got = get_analysis(raw_conn, SHA_A, "llava:13b@prompt-v1")
     assert got is not None
     assert got.confidence_reason is None
@@ -134,8 +135,8 @@ def test_legacy_schema_migrations_database_is_stamped_not_recreated(
 
     applied = apply_migrations(engine)
 
-    assert applied == [REV_003]  # stamp na 002 nie jest liczony, stosowana jest tylko nowa rewizja
-    assert _revision(raw_conn) == REV_003
+    assert applied == [REV_003, REV_004]  # stamp na 002 nie jest liczony, stosowane są tylko nowsze
+    assert _revision(raw_conn) == REV_004
     assert _count(raw_conn, "photos") == 1
     assert _count(raw_conn, "photo_analysis") == 1
     got = get_analysis(raw_conn, SHA_A, "llava:13b@prompt-v1")
@@ -160,10 +161,10 @@ def test_legacy_database_with_only_001_gets_002_applied(
 
     applied = apply_migrations(engine)
 
-    assert applied == [REV_002, REV_003]
-    assert _revision(raw_conn) == REV_003
+    assert applied == [REV_002, REV_003, REV_004]
+    assert _revision(raw_conn) == REV_004
     # schemat i rewizja są spójne: nowa kolumna istnieje, a stare dane nie zniknęły
-    assert _revision(raw_conn) == REV_003
+    assert _revision(raw_conn) == REV_004
 
 
 def test_concurrent_migrations_serialize_on_lock(raw_conn: Connection, pg_url: str) -> None:
@@ -176,17 +177,17 @@ def test_concurrent_migrations_serialize_on_lock(raw_conn: Connection, pg_url: s
             eng.dispose()
 
     # Jeden proces stosuje wszystko, drugi widzi gotową bazę i nic nie robi.
-    assert sorted(results, key=len) == [[], [REV_001, REV_002, REV_003]]
-    assert _revision(raw_conn) == REV_003
+    assert sorted(results, key=len) == [[], [REV_001, REV_002, REV_003, REV_004]]
+    assert _revision(raw_conn) == REV_004
 
 
 def test_apply_migrations_inside_transaction_commits_with_caller(
     raw_conn: Connection, pg_url: str
 ) -> None:
     with transaction(pg_url) as conn:
-        assert apply_migrations(conn) == [REV_001, REV_002, REV_003]
+        assert apply_migrations(conn) == [REV_001, REV_002, REV_003, REV_004]
     with transaction(pg_url) as conn:
-        assert _revision(conn) == REV_003
+        assert _revision(conn) == REV_004
 
 
 def test_apply_migrations_rolls_back_all_on_error(raw_conn: Connection, pg_url: str) -> None:

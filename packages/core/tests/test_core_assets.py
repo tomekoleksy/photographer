@@ -20,10 +20,11 @@ from photo_core import (
     finish_operation,
     get_asset,
     group_exact_duplicates,
-    list_asset_files,
+    list_active_assets,
     list_exact_duplicates,
     list_operations,
     list_unfinished_operations,
+    mark_files_missing,
     transaction,
     upsert_asset,
 )
@@ -36,11 +37,14 @@ ROLES = {
     "heic": FileRole.HEIC,
     "raf": FileRole.RAW,
     "mov": FileRole.LIVE_VIDEO,
+    "xmp": FileRole.SIDECAR,
+    "aae": FileRole.SIDECAR,
 }
 
 
 def _file(path: str, content: str | None, **kw) -> AssetFile:
-    """`content` to jedna cyfra hex, z której powstaje sha256."""
+    """`content` to jedna cyfra hex, z której powstają oba hasze."""
+    kw.setdefault("content_hash", content * 64 if content else None)
     return AssetFile(
         rel_path=path,
         role=ROLES[path.rsplit(".", 1)[1].lower()],
@@ -85,6 +89,17 @@ def test_heic_without_live_video_is_partial() -> None:
 
 def test_same_jpg_with_different_raw_is_not_a_duplicate() -> None:
     assert group_exact_duplicates([_asset(1, raf="a", jpg="b"), _asset(2, raf="c", jpg="b")]) == []
+
+
+def test_tags_do_not_matter_but_edits_do() -> None:
+    plain, tagged = _asset(1, jpg="b"), _asset(2, jpg="b", xmp="1")
+    other_tags = _asset(3, jpg="b", xmp="2")
+    embedded = _asset(4, jpg="b")
+    embedded.files[0].sha256 = "e" * 64  # tag wpisany w JPEG: inny plik, ta sama treść
+    [g] = group_exact_duplicates([plain, tagged, other_tags, embedded])
+    assert _ids(g.complete) == [1, 2, 3, 4]
+
+    assert group_exact_duplicates([_asset(1, jpg="b", aae="1"), _asset(2, jpg="b", aae="2")]) == []
 
 
 def test_partial_asset_lands_in_one_group_only() -> None:
@@ -155,7 +170,7 @@ def test_upsert_asset_is_idempotent(db: Connection, pg_url: str, lib: int) -> No
         ("a/DSC1.JPG", "c"),
         ("a/DSC1.RAF", "a"),
     ]
-    assert set(list_asset_files(db, lib)) == {"a/DSC1.RAF", "a/DSC1.JPG"}
+    assert _ids(list_active_assets(db, lib)) == [first]
 
 
 @docker
@@ -304,3 +319,26 @@ def test_new_asset_in_old_place_blocks_restore(db: Connection, pg_url: str, lib:
     with pytest.raises(AssetBusyError), transaction(pg_url) as tx:
         begin_restore(tx, old)
     assert get_asset(db, old).state is AssetState.TRASHED
+
+
+@docker
+def test_missing_file_leaves_duplicates_and_frees_its_path(
+    db: Connection, pg_url: str, lib: int
+) -> None:
+    a, b = _pair(pg_url, lib, "a"), _pair(pg_url, lib, "b")
+    raw = next(f for f in get_asset(db, a).files if f.role is FileRole.RAW)
+    assert mark_files_missing(db, [raw.id]) == 1
+    assert mark_files_missing(db, [raw.id]) == 0
+    [group] = list_exact_duplicates(db, lib)
+    assert (_ids(group.complete), _ids(group.partial)) == ([b], [a])
+
+    assert _pair(pg_url, lib, "a") == a  # plik wrócił: nowy wiersz pod tą samą ścieżką
+    [group] = list_exact_duplicates(db, lib)
+    assert _ids(group.complete) == [a, b]
+
+
+@docker
+def test_trashed_files_are_not_marked_missing(db: Connection, pg_url: str, lib: int) -> None:
+    a = _pair(pg_url, lib)
+    _finish(pg_url, *[o.id for o in _trash(pg_url, a)])
+    assert mark_files_missing(db, [f.id for f in get_asset(db, a).files]) == 0

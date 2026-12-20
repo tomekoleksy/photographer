@@ -15,7 +15,11 @@ _PREVIEW_ORDER = (FileRole.JPEG, FileRole.IMAGE, FileRole.HEIC, FileRole.RAW)
 
 
 class AssetFile(BaseModel):
-    """Pojedynczy plik zasobu. `rel_path` to bieżące położenie, także gdy plik jest w koszu."""
+    """Pojedynczy plik zasobu. `rel_path` to bieżące położenie, także gdy plik jest w koszu.
+
+    `sha256` dotyczy całego pliku i służy do kontroli przy przenoszeniu. `content_hash` pomija
+    tagi (XMP, IPTC) i służy do porównywania duplikatów.
+    """
 
     id: int | None = None
     asset_id: int | None = None
@@ -24,6 +28,7 @@ class AssetFile(BaseModel):
     size_bytes: int = Field(ge=0)
     mtime: datetime
     sha256: str | None = None
+    content_hash: str | None = None
     phash: str | None = None
     dhash: str | None = None
     width: int | None = Field(default=None, ge=0)
@@ -40,11 +45,11 @@ class AssetFile(BaseModel):
     def _check_rel_path(cls, value: str) -> str:
         return check_rel_path(value)
 
-    @field_validator("sha256")
+    @field_validator("sha256", "content_hash")
     @classmethod
     def _check_sha256(cls, value: str | None) -> str | None:
         if value is not None and not _SHA256_RE.match(value):
-            raise ValueError("sha256 musi mieć 64 znaki hex małymi literami")
+            raise ValueError("sha256 i content_hash muszą mieć 64 znaki hex małymi literami")
         return value
 
     @field_validator("phash", "dhash")
@@ -60,6 +65,11 @@ class AssetFile(BaseModel):
         if value.tzinfo is None:
             raise ValueError("mtime musi zawierać strefę czasową")
         return value
+
+    @property
+    def is_tag_file(self) -> bool:
+        """Sidecar XMP (tagi, opisy): przenosi się z zasobem, ale nie odróżnia duplikatów."""
+        return self.rel_path.lower().endswith(".xmp")
 
 
 class Asset(BaseModel):

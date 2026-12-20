@@ -15,7 +15,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, func, select, text, update
+from sqlalchemy import ARRAY, BigInteger, Connection, any_, func, literal, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from photo_core.asset_models import Asset, AssetFile, ExactDuplicateGroup, FileOperation
@@ -80,6 +80,7 @@ def upsert_asset(
             .where(
                 asset_files.c.library_id == library_id,
                 asset_files.c.rel_path.in_(paths),
+                asset_files.c.missing_since.is_(None),
                 assets.c.state != AssetState.ACTIVE.value,
             )
         )
@@ -102,6 +103,7 @@ def upsert_asset(
     conn.execute(
         file_insert.on_conflict_do_update(
             index_elements=["library_id", "rel_path"],
+            index_where=text("missing_since IS NULL"),
             set_={
                 **{c: file_insert.excluded[c] for c in _FILE_COLUMNS if c != "rel_path"},
                 "asset_id": file_insert.excluded.asset_id,
@@ -116,7 +118,7 @@ def _load_assets(conn: Connection, *where) -> list[Asset]:
     stmt = (
         select(asset_files, assets.c.group_key, assets.c.state)
         .join(assets, assets.c.id == asset_files.c.asset_id)
-        .where(*where)
+        .where(asset_files.c.missing_since.is_(None), *where)
         .order_by(assets.c.group_key, assets.c.id, asset_files.c.rel_path)
     )
     grouped: dict[int, list[Mapping]] = defaultdict(list)
@@ -139,43 +141,61 @@ def get_asset(conn: Connection, asset_id: int) -> Asset | None:
     return found[0] if found else None
 
 
-def list_asset_files(conn: Connection, library_id: int) -> dict[str, AssetFile]:
-    """Znane pliki aktywnych zasobów po `rel_path`. Skaner pomija dzięki temu niezmienione."""
-    return {
-        f.rel_path: f
-        for asset in _load_assets(
-            conn,
-            assets.c.library_id == library_id,
-            assets.c.state == AssetState.ACTIVE.value,
+def list_active_assets(conn: Connection, library_id: int) -> list[Asset]:
+    """Aktywne zasoby biblioteki z plikami, które były na dysku przy ostatnim skanie."""
+    return _load_assets(
+        conn, assets.c.library_id == library_id, assets.c.state == AssetState.ACTIVE.value
+    )
+
+
+def mark_files_missing(conn: Connection, file_ids: Sequence[int]) -> int:
+    """Oznacza pliki, których nie ma już na dysku. Zwraca liczbę oznaczonych.
+
+    Dotyczy tylko aktywnych zasobów. Plik, który wróci, skan zapisze jako nowy wiersz.
+    """
+    if not file_ids:
+        return 0
+    active = select(assets.c.id).where(assets.c.state == AssetState.ACTIVE.value)
+    return conn.execute(
+        update(asset_files)
+        .where(
+            # Jeden parametr-tablica: IN z tysiącami wartości przekracza limit parametrów.
+            asset_files.c.id == any_(literal(list(file_ids), ARRAY(BigInteger))),
+            asset_files.c.missing_since.is_(None),
+            asset_files.c.asset_id.in_(active),
         )
-        for f in asset.files
-    }
+        .values(missing_since=func.now(), updated_at=func.now())
+    ).rowcount
 
 
 def list_exact_duplicates(conn: Connection, library_id: int) -> list[ExactDuplicateGroup]:
     """Grupy aktywnych zasobów o identycznej zawartości.
 
-    Zasób to zbiór SHA-256 WSZYSTKICH jego plików, razem z wideo i sidecarami. Grupę wyznacza
+    Zasób to zbiór `content_hash` wszystkich jego plików, razem z wideo i edycjami AAE. Tagi się
+    nie liczą: `content_hash` je pomija, a pliki XMP nie wchodzą do zbioru. Grupę wyznacza
     zbiór, który nie zawiera się w żadnym większym. Trafiają do niej zasoby o tym samym zbiorze
     (`complete`) i o jego podzbiorach (`partial`). Zasób pasujący do kilku grup trafia tylko do
-    pierwszej. Zasoby z plikiem bez `sha256` są pomijane, bo nie wiadomo, co zawierają.
+    pierwszej. Zasoby z plikiem bez `content_hash` są pomijane, bo nie wiadomo, co zawierają.
     """
     shared = (
-        select(asset_files.c.sha256)
+        select(asset_files.c.content_hash)
         .join(assets, assets.c.id == asset_files.c.asset_id)
         .where(
             assets.c.library_id == library_id,
             assets.c.state == AssetState.ACTIVE.value,
-            asset_files.c.sha256.is_not(None),
+            asset_files.c.content_hash.is_not(None),
+            asset_files.c.missing_since.is_(None),
         )
-        .group_by(asset_files.c.sha256)
+        .group_by(asset_files.c.content_hash)
         .having(func.count(asset_files.c.asset_id.distinct()) > 1)
     )
     candidates = _load_assets(
         conn,
         assets.c.state == AssetState.ACTIVE.value,
         assets.c.library_id == library_id,
-        assets.c.id.in_(select(asset_files.c.asset_id).where(asset_files.c.sha256.in_(shared))),
+        assets.c.id.in_(
+            select(asset_files.c.asset_id).where(asset_files.c.content_hash.in_(shared))
+        ),
     )
     return group_exact_duplicates(candidates)
 
@@ -184,8 +204,8 @@ def group_exact_duplicates(candidates: Sequence[Asset]) -> list[ExactDuplicateGr
     """Część `list_exact_duplicates` bez bazy: grupuje podane zasoby."""
     by_content: dict[frozenset[str], list[Asset]] = defaultdict(list)
     for asset in candidates:
-        hashes = {f.sha256 for f in asset.files}
-        if None not in hashes:
+        hashes = {f.content_hash for f in asset.files if not f.is_tag_file}
+        if hashes and None not in hashes:
             by_content[frozenset(hashes)].append(asset)
 
     by_hash: dict[str, set[frozenset[str]]] = defaultdict(set)
@@ -224,7 +244,9 @@ def _refresh_asset_state(conn: Connection, asset_id: int) -> None:
         ).scalars()
     )
     file_count = conn.execute(
-        select(func.count()).where(asset_files.c.asset_id == asset_id)
+        select(func.count()).where(
+            asset_files.c.asset_id == asset_id, asset_files.c.missing_since.is_(None)
+        )
     ).scalar_one()
     if not open_states:
         state = AssetState.ACTIVE
@@ -255,7 +277,9 @@ def _require_free_paths(
         raise ValueError("ścieżki docelowe plików zasobu powtarzają się")
     known = conn.execute(
         select(asset_files.c.rel_path).where(
-            asset_files.c.library_id == library_id, asset_files.c.rel_path.in_(paths)
+            asset_files.c.library_id == library_id,
+            asset_files.c.rel_path.in_(paths),
+            asset_files.c.missing_since.is_(None),
         )
     ).scalars()
     planned = conn.execute(

@@ -7,12 +7,15 @@ Nowy kod używa wyłącznie zasobów.
 ## Zasoby (v3)
 
 Zasób (`assets`) to jedno zdjęcie złożone z jednego lub wielu plików (`asset_files`): RAF + JPG,
-HEIC + MOV, sidecary. Rewizja: `003_assets`.
+HEIC + MOV, sidecary. Rewizje: `003_assets`, `004_content_hash_and_missing`.
 
 - **Ścieżki** w bazie są względne. Korzeń to `PHOTO_LIBRARY_ROOT` danej maszyny. Zamiana:
   `to_relative(root, path)`, `resolve_in_library(root, rel_path)` (odrzuca wyjście poza korzeń).
 - **Kosz** to katalog `PHOTO_TRASH_DIR` (domyślnie `_kosz`) w korzeniu biblioteki.
   `asset_files.rel_path` zawsze wskazuje bieżące położenie pliku, także w koszu.
+- **Dwa hasze:** `sha256` to cały plik (kontrola przy przenoszeniu), `content_hash` pomija tagi
+  (porównywanie duplikatów). Liczy je skaner.
+- **Pliki, których nie ma na dysku,** skaner oznacza przez `mark_files_missing`. Odczyty ich nie zwracają.
 - **Klucze:** zasób `(library_id, group_key)` poza zasobami w koszu; plik `(library_id, rel_path)`.
   `group_key` nadaje skaner. Core nie parsuje nazw plików.
 
@@ -20,7 +23,8 @@ HEIC + MOV, sidecary. Rewizja: `003_assets`.
 |---|---|
 | `ensure_library(conn, name)` | `id` biblioteki, tworzy przy pierwszym użyciu |
 | `upsert_asset(conn, library_id, group_key, files)` | zapis zasobu; `AssetBusyError`, gdy nie jest `active` |
-| `get_asset`, `list_asset_files` | odczyt; `list_asset_files` zwraca tylko pliki aktywnych zasobów |
+| `get_asset`, `list_active_assets` | odczyt |
+| `mark_files_missing(conn, file_ids)` | pliki zniknęły z dysku poza aplikacją |
 | `list_exact_duplicates(conn, library_id)` | grupy: `complete` (wolno zachować) i `partial` (podzbiór plików) |
 | `begin_trash`, `begin_restore` | zapis zamiaru dla całego zasobu |
 | `finish_operation`, `fail_operation` | wynik dla jednego pliku |
@@ -28,15 +32,16 @@ HEIC + MOV, sidecary. Rewizja: `003_assets`.
 
 Funkcje zapisujące wiele wierszy wymagają `transaction()` i odrzucają AUTOCOMMIT.
 
-**Duplikaty `exact`:** porównywany jest zbiór SHA-256 wszystkich plików zasobu. Sam JPG przy parze
+**Duplikaty `exact`:** porównywany jest zbiór `content_hash` plików zasobu. Różnica w samych
+tagach nie ma znaczenia (także pliki `.xmp`), ale różne edycje z iPhone'a (`.AAE`) już tak. Sam JPG przy parze
 RAF+JPG jest `partial`. W grupie musi zostać co najmniej jeden `complete`; pilnuje tego moduł kosza.
 
 **Przenoszenie:** `begin_trash` (zatwierdzona transakcja) → `rename` → `finish_operation` albo
 `fail_operation`. Stan zasobu wynika z operacji: `active`, `in_transit`, `trashed`. Zasób przeniesiony
 częściowo zostaje `in_transit` do czasu cofnięcia i nie pojawia się wśród duplikatów.
 
-**Do zrobienia w skanerze:** core nie wie, że plik zniknął z dysku poza aplikacją. Moduł kosza musi
-przed przeniesieniem sprawdzić na dysku plik oraz egzemplarz, który zostaje.
+**Moduł kosza** musi przed przeniesieniem sprawdzić na dysku plik oraz egzemplarz, który zostaje:
+baza zna tylko stan z ostatniego skanu.
 
 ---
 

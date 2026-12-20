@@ -14,10 +14,11 @@ from photo_core.asset_repository import (
     finish_operation,
     get_asset,
     group_exact_duplicates,
-    list_asset_files,
+    list_active_assets,
     list_exact_duplicates,
     list_operations,
     list_unfinished_operations,
+    mark_files_missing,
     upsert_asset,
 )
 from photo_core.config import CoreSettings, load_settings
@@ -80,7 +81,8 @@ __all__ = [
     "finish_operation",
     "get_asset",
     "group_exact_duplicates",
-    "list_asset_files",
+    "list_active_assets",
+    "mark_files_missing",
     "list_exact_duplicates",
     "list_operations",
     "list_unfinished_operations",

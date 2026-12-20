@@ -157,7 +157,8 @@ asset_files = Table(
     Column("role", Text, nullable=False),
     Column("size_bytes", BigInteger, nullable=False),
     Column("mtime", _TIMESTAMPTZ, nullable=False),
-    Column("sha256", Text),
+    Column("sha256", Text),  # całego pliku: kontrola przy przenoszeniu
+    Column("content_hash", Text),  # bez tagów: porównywanie duplikatów
     Column("phash", Text),
     Column("dhash", Text),
     Column("width", Integer),
@@ -168,16 +169,23 @@ asset_files = Table(
     Column("sharpness", Float),
     Column("origin_hints", ARRAY(Text), nullable=False, server_default=text("'{}'")),
     Column("error", Text),
+    Column("missing_since", _TIMESTAMPTZ),
     Column("created_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
     Column("updated_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
-    UniqueConstraint("library_id", "rel_path", name="uq_asset_files_library_rel_path"),
+    Index(
+        "uq_asset_files_library_rel_path",
+        "library_id",
+        "rel_path",
+        unique=True,
+        postgresql_where=text("missing_since IS NULL"),
+    ),
     CheckConstraint(
         "role IN ('jpeg', 'heic', 'image', 'raw', 'live_video', 'sidecar')",
         name="ck_asset_files_role",
     ),
     CheckConstraint("size_bytes >= 0", name="ck_asset_files_size_bytes"),
     Index("idx_asset_files_asset_id", "asset_id"),
-    Index("idx_asset_files_sha256", "sha256"),
+    Index("idx_asset_files_content_hash", "content_hash"),
 )
 
 file_operations = Table(
