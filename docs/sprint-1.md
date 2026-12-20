@@ -26,7 +26,7 @@ Godziny to **Twój czas**: przegląd kodu, decyzje, praca na NAS-ie i testy ręc
 |---|---|---|---|---|---|
 | P0 | S1 ✅ | Repozytorium podpięte do `origin`, `.gitignore` uzupełniony, stan sprzed przebudowy w commicie | 0,25 h | Claude, Ty zatwierdzasz | – |
 | P0 | S2 ✅ | Próbka 300 zdjęć (zamiast 3–5 tys.; do E1 i oceny tempa może być za mała); dostęp terminala do wolumenów sieciowych | 1,5 h | Ty | – |
-| P0 | S3 ⏳ | Skrypt gotowy ([experiments/e7_throughput](../experiments/e7_throughput/run.py)), czeka na uruchomienie. E7: pomiar odczytu przez SMB i dekodowania HEIC/RAF na Macu | 0,5 h | Claude pisze, Ty uruchamiasz | S2 |
+| P0 | S3 ✅ | E7: pierwszy skan 300 GB to ok. 2 h, D10 zostaje ([wynik](plan-pracy-v2.md), sekcja 2b) | 0,5 h | Claude pisze, Ty uruchamiasz | S2 |
 | P0 | S4 ⏳ | Gotowe, czeka na przegląd. `core` v3 w minimalnym zakresie: `assets`, `asset_files`, `file_operations`, ścieżki względne, migracja schematu | 2 h | Claude, Ty przeglądasz | S1 |
 | P0 | S5 | Skaner: łączenie plików w zasoby, RAF przez osadzony podgląd, wykluczenia (`.DS_Store`, `._*`, `@eaDir`, `#recycle`, kosz) | 1,5 h | Claude, Ty przeglądasz | S4 |
 | P0 | S6 | Kosz: przenoszenie całych zasobów, zapis zamiaru przed `rename`, uzgadnianie po awarii, ochrona ostatniego egzemplarza, cofanie | 2 h | Claude, Ty przeglądasz | S4 |

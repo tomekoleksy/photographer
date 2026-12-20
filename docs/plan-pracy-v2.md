@@ -32,7 +32,7 @@
 | D7 | **Tagi są zapisywane do plików wyłącznie na wyraźne polecenie użytkownika w aplikacji** (akcja „wypchnij zatwierdzone tagi”, z *dry-run*, dziennikiem i cofaniem). Źródłem prawdy o tagach jest baza | decyzja |
 | D8 | Albumy w Synology Photos budowane jako **albumy warunkowe oparte na tagach** (tworzone ręcznie raz); API albumów to tylko opcja zapasowa | decyzja, po E5b |
 | D9 | **Tagi w plikach tylko dla JPEG.** Dla HEIC (i do czasu testu także RAW) tagi zostają w naszej bazie; do Synology trafiają ewentualnie przez nieoficjalne API tagów (E5c) lub wcale. Albumy warunkowe po tagach obejmują więc JPEG, a zdjęcia HEIC wymagają innej ścieżki (np. album z listy zdjęć przez API) | decyzja, po E5b-3 |
-| D10 | **Architektura Mac-centryczna, baza na NAS.** Aplikacja (skan, GUI, AI, Ollama) działa na MacBooku; zdjęcia czytane przez SMB (analiza tylko do odczytu); **PostgreSQL w kontenerze na NAS-ie** (snapshoty + `pg_dump`). Odpada `ai-client`, protokół `/worker/v1/*`, lease, outbox i obrazy aplikacji dla NAS-a | decyzja, do potwierdzenia pomiarem E7 |
+| D10 | **Architektura Mac-centryczna, baza na NAS.** Aplikacja (skan, GUI, AI, Ollama) działa na MacBooku; zdjęcia czytane przez SMB (analiza tylko do odczytu); **PostgreSQL w kontenerze na NAS-ie** (snapshoty + `pg_dump`). Odpada `ai-client`, protokół `/worker/v1/*`, lease, outbox i obrazy aplikacji dla NAS-a | decyzja, potwierdzona pomiarem E7 |
 | Z1 | Synology Photos da się zasilić albumami programowo (nieoficjalne API `SYNO.Foto.*`) | **NIEZWERYFIKOWANE, eksperyment E5** |
 | Z2 | Synology Photos odczytuje tagi/słowa kluczowe z XMP | **POTWIERDZONE dla JPEG** (E5b); sidecary nie działają; HEIC w trakcie (E5b-2) |
 | Z3 | Reguły dla kategorii „semantycznych” są gorsze niż zero-shot CLIP | do pomiaru (E2) |
@@ -88,7 +88,13 @@ Szczegóły: [experiments/e5b_tags/README.md](../experiments/e5b_tags/README.md)
 
 **Co odpada względem sekcji 3:** `ai-client`, `/worker/v1/*`, lease/heartbeat, outbox SQLite, `WORKER_TOKEN`, kolejka dla wielu workerów, obrazy `linux/amd64` aplikacji, `compose/app.yml`, `:rw` dla kontenera aplikacji. Zostaje tabela `jobs` (postęp, wstrzymanie, anulowanie) w jednym procesie. Rozproszony protokół Mac ↔ NAS jest odłożony jako opcjonalny drugi etap (nauka), po tym jak narzędzie działa.
 
-**Ryzyka i koszty:** Mac musi być włączony i połączony z NAS-em (skan chronić `caffeinate`, skaner jest wznawialny); terminal potrzebuje zgody macOS na wolumeny sieciowe; GUI działa tylko, gdy Mac jest włączony. **E7 (pomiar, ok. 15 min):** przepustowość SMB przy odczycie ~2 GB oraz tempo dekodowania 200 HEIC/RAF w puli 8 procesów na Macu; decyzja D10 zostaje, jeśli SMB nie jest wąskim gardłem.
+**Ryzyka i koszty:** Mac musi być włączony i połączony z NAS-em (skan chronić `caffeinate`, skaner jest wznawialny); terminal potrzebuje zgody macOS na wolumeny sieciowe; GUI działa tylko, gdy Mac jest włączony. **E7: wynik poniżej.**
+
+**Wynik E7 (253 zdjęcia, 0,47 GB, SMB, 8 procesów):** odczyt 33 MB/s (1 wątek) i 47 MB/s (4 wątki), dekodowanie 41 zdjęć/s. Szacunek dla 300 GB: odczyt 1,8 h, dekodowanie 1,1 h, razem ok. 2 h.
+* Wąskim gardłem jest odczyt, więc pierwotne kryterium („SMB nie jest wąskim gardłem”) nie zostało spełnione. Było źle postawione: liczy się łączny czas, a ten mieści się w jednej nocy.
+* Samo dekodowanie 300 GB to ok. 8,5 godziny pracy jednego rdzenia M1. Na dwóch rdzeniach NAS-a trwałoby ponad 4 h, nawet gdyby były równie szybkie jak M1.
+* Wnioski dla skanera: każdy plik czytany raz, kilka wątków odczytu, dekodowanie w puli procesów.
+* Ograniczenia: mała próbka (każdy pomiar odczytu trwał kilka sekund) i tylko 5 plików RAW.
 
 ## 3. Architektura (wersja z v2.0; w części sprzeczna z D10, zob. sekcja 2b)
 
