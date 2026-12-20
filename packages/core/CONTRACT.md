@@ -1,4 +1,46 @@
-# Kontrakt `photo_core` (T1, v2.0)
+# Kontrakt `photo_core` (v3.0)
+
+Wersja v3.0 **dodaje** model zasobów (sekcja poniżej) i niczego nie usuwa. Tabela `photos` i jej
+funkcje (v2) działają bez zmian, dopóki korzystają z nich `embeddings` i `classifier_vlm`.
+Nowy kod używa wyłącznie zasobów.
+
+## Zasoby (v3)
+
+Zasób (`assets`) to jedno zdjęcie złożone z jednego lub wielu plików (`asset_files`): RAF + JPG,
+HEIC + MOV, sidecary. Rewizja: `003_assets`.
+
+- **Ścieżki** w bazie są względne. Korzeń to `PHOTO_LIBRARY_ROOT` danej maszyny. Zamiana:
+  `to_relative(root, path)`, `resolve_in_library(root, rel_path)` (odrzuca wyjście poza korzeń).
+- **Kosz** to katalog `PHOTO_TRASH_DIR` (domyślnie `_kosz`) w korzeniu biblioteki.
+  `asset_files.rel_path` zawsze wskazuje bieżące położenie pliku, także w koszu.
+- **Klucze:** zasób `(library_id, group_key)` poza zasobami w koszu; plik `(library_id, rel_path)`.
+  `group_key` nadaje skaner. Core nie parsuje nazw plików.
+
+| funkcja | semantyka |
+|---|---|
+| `ensure_library(conn, name)` | `id` biblioteki, tworzy przy pierwszym użyciu |
+| `upsert_asset(conn, library_id, group_key, files)` | zapis zasobu; `AssetBusyError`, gdy nie jest `active` |
+| `get_asset`, `list_asset_files` | odczyt; `list_asset_files` zwraca tylko pliki aktywnych zasobów |
+| `list_exact_duplicates(conn, library_id)` | grupy: `complete` (wolno zachować) i `partial` (podzbiór plików) |
+| `begin_trash`, `begin_restore` | zapis zamiaru dla całego zasobu |
+| `finish_operation`, `fail_operation` | wynik dla jednego pliku |
+| `list_unfinished_operations`, `list_operations` | uzgadnianie po awarii, historia |
+
+Funkcje zapisujące wiele wierszy wymagają `transaction()` i odrzucają AUTOCOMMIT.
+
+**Duplikaty `exact`:** porównywany jest zbiór SHA-256 wszystkich plików zasobu. Sam JPG przy parze
+RAF+JPG jest `partial`. W grupie musi zostać co najmniej jeden `complete`; pilnuje tego moduł kosza.
+
+**Przenoszenie:** `begin_trash` (zatwierdzona transakcja) → `rename` → `finish_operation` albo
+`fail_operation`. Stan zasobu wynika z operacji: `active`, `in_transit`, `trashed`. Zasób przeniesiony
+częściowo zostaje `in_transit` do czasu cofnięcia i nie pojawia się wśród duplikatów.
+
+**Do zrobienia w skanerze:** core nie wie, że plik zniknął z dysku poza aplikacją. Moduł kosza musi
+przed przeniesieniem sprawdzić na dysku plik oraz egzemplarz, który zostaje.
+
+---
+
+# Część v2 (bez zmian)
 
 Wersja v2.0: **ZŁAMANIE kontraktu**. Warstwa bazy przeszła z psycopg (surowy SQL z `%s`) na
 SQLAlchemy Core, a runner migracji SQL zastąpiono Alembikiem. Zmieniły się typ połączenia
