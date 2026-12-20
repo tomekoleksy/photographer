@@ -2,7 +2,7 @@
 
 **Daty:** pon. 21.12.2026 – nd. 3.01.2027 | **Zespół:** 1 osoba + Claude Code
 
-**Cel sprintu:** na kopii 3–5 tys. prawdziwych zdjęć przeglądam w przeglądarce dokładne duplikaty, przenoszę wybrane do kosza i potrafię to cofnąć.
+**Cel sprintu:** na kopii 300 prawdziwych zdjęć przeglądam w przeglądarce dokładne duplikaty, przenoszę wybrane do kosza i potrafię to cofnąć.
 
 Podstawa: [plan-pracy-v2.md](plan-pracy-v2.md), faza 1 i decyzja D10 (aplikacja na Macu, baza na NAS-ie).
 
@@ -25,9 +25,9 @@ Godziny to **Twój czas**: przegląd kodu, decyzje, praca na NAS-ie i testy ręc
 | Priorytet | # | Zadanie | Twój czas | Kto | Zależy od |
 |---|---|---|---|---|---|
 | P0 | S1 ✅ | Repozytorium podpięte do `origin`, `.gitignore` uzupełniony, stan sprzed przebudowy w commicie | 0,25 h | Claude, Ty zatwierdzasz | – |
-| P0 | S2 | Kopia 3–5 tys. zdjęć w osobnym folderze NAS-a (HEIC z MOV, RAF+JPG, DJI, znane duplikaty); dostęp terminala do wolumenów sieciowych | 1,5 h | Ty | – |
-| P0 | S3 | E7: pomiar odczytu przez SMB i dekodowania HEIC/RAF na Macu | 0,5 h | Claude pisze, Ty uruchamiasz | S2 |
-| P0 | S4 | `core` v3 w minimalnym zakresie: `assets`, `asset_files`, `file_operations`, ścieżki względne, migracja schematu | 2 h | Claude, Ty przeglądasz | S1 |
+| P0 | S2 ✅ | Próbka 300 zdjęć (zamiast 3–5 tys.; do E1 i oceny tempa może być za mała); dostęp terminala do wolumenów sieciowych | 1,5 h | Ty | – |
+| P0 | S3 ⏳ | Skrypt gotowy ([experiments/e7_throughput](../experiments/e7_throughput/run.py)), czeka na uruchomienie. E7: pomiar odczytu przez SMB i dekodowania HEIC/RAF na Macu | 0,5 h | Claude pisze, Ty uruchamiasz | S2 |
+| P0 | S4 ⏳ | Gotowe, czeka na przegląd. `core` v3 w minimalnym zakresie: `assets`, `asset_files`, `file_operations`, ścieżki względne, migracja schematu | 2 h | Claude, Ty przeglądasz | S1 |
 | P0 | S5 | Skaner: łączenie plików w zasoby, RAF przez osadzony podgląd, wykluczenia (`.DS_Store`, `._*`, `@eaDir`, `#recycle`, kosz) | 1,5 h | Claude, Ty przeglądasz | S4 |
 | P0 | S6 | Kosz: przenoszenie całych zasobów, zapis zamiaru przed `rename`, uzgadnianie po awarii, ochrona ostatniego egzemplarza, cofanie | 2 h | Claude, Ty przeglądasz | S4 |
 | P0 | S7 | GUI: lista grup `exact`, miniatury, podsumowanie przed przeniesieniem, przeniesienie, historia z cofaniem | 2,5 h | Claude, Ty testujesz | S5, S6 |
