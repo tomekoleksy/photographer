@@ -9,11 +9,13 @@ dependencies = [
     "photo-core",
     "pillow>=13.0.0",
     "pillow-heif>=1.9.0",
+    "rawpy>=0.24",
     "sqlalchemy>=2.1.9",
 ]
 
 [project.scripts]
 photo-scanner = "photo_scanner.cli:main"
+photo-scan = "photo_scanner.library_cli:main"
 
 [build-system]
 requires = ["hatchling"]

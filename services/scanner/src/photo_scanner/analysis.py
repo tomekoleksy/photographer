@@ -90,8 +90,11 @@ def laplacian_variance(gray: np.ndarray) -> float:
 
 
 def is_animated_image(img: Image.Image) -> bool:
-    """True dla GIF/APNG/animowanego WebP z więcej niż jedną klatką."""
-    return getattr(img, "n_frames", 1) > 1
+    """True dla GIF/APNG/animowanego WebP z więcej niż jedną klatką.
+
+    Inne formaty też miewają wiele obrazów (MPO z mapą głębi, HEIC, TIFF), ale to nie animacje.
+    """
+    return img.format in {"GIF", "PNG", "WEBP"} and getattr(img, "n_frames", 1) > 1
 
 
 def analyze_image(path: Path, facts: FileFacts) -> None:
@@ -101,20 +104,24 @@ def analyze_image(path: Path, facts: FileFacts) -> None:
     na obrazie już obróconym do właściwej orientacji.
     """
     with Image.open(path) as raw:
-        facts.is_animated = is_animated_image(raw)
-        if facts.is_animated:
-            raw.seek(0)
-        has_exif = len(raw.getexif()) > 0
-        facts.origin_hints = origin_hints_for(path, has_exif)
-        raw.load()  # wymusza pełne dekodowanie: obcięty plik zgłosi błąd tutaj
-        img = ImageOps.exif_transpose(raw)
+        measure_image(raw, path, facts).close()
 
-    with img:
+
+def measure_image(raw: Image.Image, path: Path, facts: FileFacts) -> Image.Image:
+    """Jak `analyze_image`, dla otwartego obrazu. Zwraca go w RGB i właściwej orientacji."""
+    facts.is_animated = is_animated_image(raw)
+    if facts.is_animated:
+        raw.seek(0)
+    has_exif = len(raw.getexif()) > 0
+    facts.origin_hints = origin_hints_for(path, has_exif)
+    raw.load()  # wymusza pełne dekodowanie: obcięty plik zgłosi błąd tutaj
+    with ImageOps.exif_transpose(raw) as img:
         rgb = img.convert("RGB")
-        facts.width, facts.height = rgb.size
-        facts.phash = str(imagehash.phash(rgb))
-        facts.dhash = str(imagehash.dhash(rgb))
-        gray = np.asarray(rgb.convert("L"), dtype=np.float32)
-        facts.brightness = float(gray.mean())
-        facts.contrast = float(gray.std())
-        facts.sharpness = laplacian_variance(gray)
+    facts.width, facts.height = rgb.size
+    facts.phash = str(imagehash.phash(rgb))
+    facts.dhash = str(imagehash.dhash(rgb))
+    gray = np.asarray(rgb.convert("L"), dtype=np.float32)
+    facts.brightness = float(gray.mean())
+    facts.contrast = float(gray.std())
+    facts.sharpness = laplacian_variance(gray)
+    return rgb
