@@ -61,5 +61,42 @@ class KeepHint(StrEnum):
     DISCARD = "discard"
 
 
+class FileRole(StrEnum):
+    """Rola pliku w zasobie (kolumna `asset_files.role`)."""
+
+    JPEG = "jpeg"
+    HEIC = "heic"
+    IMAGE = "image"  # pozostałe obrazy: PNG, GIF, WebP, TIFF
+    RAW = "raw"  # RAF, DNG
+    LIVE_VIDEO = "live_video"  # MOV z Live Photo
+    SIDECAR = "sidecar"  # XMP, AAE
+
+
+class AssetState(StrEnum):
+    """Stan zasobu (kolumna `assets.state`), wyliczany z `file_operations`.
+
+    `in_transit` oznacza, że pliki są w trakcie przenoszenia albo przeniosła się tylko ich część.
+    Taki zasób nie jest pokazywany jako duplikat i nie wolno go nadpisać skanem.
+    """
+
+    ACTIVE = "active"
+    IN_TRANSIT = "in_transit"
+    TRASHED = "trashed"
+
+
+class OperationState(StrEnum):
+    """Stan przeniesienia pliku: `moving` -> `moved` -> `restoring` -> `restored`.
+
+    `moving` i `restoring` to zapisany zamiar: plik może być jeszcze w starym albo już w nowym
+    miejscu. `failed` oznacza, że przeniesienie do kosza się nie odbyło.
+    """
+
+    MOVING = "moving"
+    MOVED = "moved"
+    RESTORING = "restoring"
+    RESTORED = "restored"
+    FAILED = "failed"
+
+
 STATUS_VALUES: tuple[str, ...] = tuple(s.value for s in ProcessingStatus)
 """Wartości statusów w kolejności etapów (używane m.in. w CHECK migracji)."""

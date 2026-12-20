@@ -1,4 +1,7 @@
-"""Definicje tabel SQLAlchemy Core (`photos`, `photo_embeddings`, `photo_analysis`).
+"""Definicje tabel SQLAlchemy Core.
+
+`photos`, `photo_embeddings`, `photo_analysis` to model v2 (jeden rekord na plik).
+`libraries`, `assets`, `asset_files`, `file_operations` to model v3 (zasób z wieloma plikami).
 
 Źródłem prawdy o schemacie są rewizje Alembic w `migrations/versions/`. Ten moduł opisuje te
 same kolumny, typy, CHECK-i, indeksy i klucze obce, żeby zapytania Core były typowane.
@@ -21,6 +24,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    Uuid,
     false,
     func,
     text,
@@ -112,4 +116,98 @@ photo_analysis = Table(
         name="ck_photo_analysis_confidence_reason_len",
     ),
     Index("idx_photo_analysis_photo_id", "photo_id"),
+)
+
+libraries = Table(
+    "libraries",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("name", Text, nullable=False),
+    Column("created_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    UniqueConstraint("name", name="uq_libraries_name"),
+)
+
+assets = Table(
+    "assets",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("library_id", BigInteger, ForeignKey("libraries.id"), nullable=False),
+    Column("group_key", Text, nullable=False),
+    Column("state", Text, nullable=False, server_default=text("'active'")),
+    Column("created_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    Column("updated_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    CheckConstraint("state IN ('active', 'in_transit', 'trashed')", name="ck_assets_state"),
+    # Zasób w koszu nie blokuje nowego zasobu w dawnym miejscu.
+    Index(
+        "uq_assets_library_group_key",
+        "library_id",
+        "group_key",
+        unique=True,
+        postgresql_where=text("state <> 'trashed'"),
+    ),
+)
+
+asset_files = Table(
+    "asset_files",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("asset_id", BigInteger, ForeignKey("assets.id"), nullable=False),
+    Column("library_id", BigInteger, ForeignKey("libraries.id"), nullable=False),
+    Column("rel_path", Text, nullable=False),  # zawsze BIEŻĄCE położenie, także w koszu
+    Column("role", Text, nullable=False),
+    Column("size_bytes", BigInteger, nullable=False),
+    Column("mtime", _TIMESTAMPTZ, nullable=False),
+    Column("sha256", Text),
+    Column("phash", Text),
+    Column("dhash", Text),
+    Column("width", Integer),
+    Column("height", Integer),
+    Column("is_animated", Boolean, nullable=False, server_default=false()),
+    Column("brightness", Float),
+    Column("contrast", Float),
+    Column("sharpness", Float),
+    Column("origin_hints", ARRAY(Text), nullable=False, server_default=text("'{}'")),
+    Column("error", Text),
+    Column("created_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    Column("updated_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    UniqueConstraint("library_id", "rel_path", name="uq_asset_files_library_rel_path"),
+    CheckConstraint(
+        "role IN ('jpeg', 'heic', 'image', 'raw', 'live_video', 'sidecar')",
+        name="ck_asset_files_role",
+    ),
+    CheckConstraint("size_bytes >= 0", name="ck_asset_files_size_bytes"),
+    Index("idx_asset_files_asset_id", "asset_id"),
+    Index("idx_asset_files_sha256", "sha256"),
+)
+
+file_operations = Table(
+    "file_operations",
+    metadata,
+    Column("id", BigInteger, primary_key=True, autoincrement=True),
+    Column("batch_id", Uuid, nullable=False),
+    # Bez ON DELETE CASCADE: dziennik jest podstawą cofania i nie może zniknąć z rekordem pliku.
+    Column("asset_id", BigInteger, ForeignKey("assets.id"), nullable=False),
+    Column("asset_file_id", BigInteger, ForeignKey("asset_files.id"), nullable=False),
+    Column("src_path", Text, nullable=False),
+    Column("dst_path", Text, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("state", Text, nullable=False),
+    Column("error", Text),
+    Column("created_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    Column("updated_at", _TIMESTAMPTZ, nullable=False, server_default=func.now()),
+    CheckConstraint(
+        "state IN ('moving', 'moved', 'restoring', 'restored', 'failed')",
+        name="ck_file_operations_state",
+    ),
+    CheckConstraint("src_path <> dst_path", name="ck_file_operations_paths"),
+    Index("idx_file_operations_batch_id", "batch_id"),
+    Index("idx_file_operations_asset_id", "asset_id"),
+    # Plik ma najwyżej jedną otwartą operację.
+    Index(
+        "uq_file_operations_open",
+        "asset_file_id",
+        unique=True,
+        postgresql_where=text("state IN ('moving', 'moved', 'restoring')"),
+    ),
 )
